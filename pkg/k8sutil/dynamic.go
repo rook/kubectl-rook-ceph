@@ -144,3 +144,72 @@ func (c *Clientsets) CreateResourcesDynamically(
 
 	return item, nil
 }
+
+func (c *Clientsets) ListClusterScopedResourcesDynamically(
+	ctx context.Context,
+	group string,
+	version string,
+	resource string,
+) ([]unstructured.Unstructured, error) {
+	resourceId := schema.GroupVersionResource{
+		Group:    group,
+		Version:  version,
+		Resource: resource,
+	}
+
+	list, err := c.Dynamic.Resource(resourceId).
+		List(ctx, metav1.ListOptions{})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return list.Items, nil
+}
+
+func (c *Clientsets) PatchClusterScopedResourcesDynamically(
+	ctx context.Context,
+	group string,
+	version string,
+	resource string,
+	resourceName string,
+	pt types.PatchType,
+	data []byte,
+) error {
+	resourceId := schema.GroupVersionResource{
+		Group:    group,
+		Version:  version,
+		Resource: resource,
+	}
+
+	_, err := c.Dynamic.Resource(resourceId).
+		Patch(ctx, resourceName, pt, data, metav1.PatchOptions{})
+
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (c *Clientsets) CreateClusterScopedResourcesDynamically(
+	ctx context.Context,
+	group string,
+	version string,
+	resource string,
+	name *unstructured.Unstructured,
+) (*unstructured.Unstructured, error) {
+	resourceId := schema.GroupVersionResource{
+		Group:    group,
+		Version:  version,
+		Resource: resource,
+	}
+
+	item, err := c.Dynamic.Resource(resourceId).
+		Create(ctx, name, metav1.CreateOptions{})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return item, nil
+}

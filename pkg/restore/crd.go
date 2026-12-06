@@ -34,13 +34,19 @@ import (
 )
 
 type CustomResource struct {
-	Group    string
-	Version  string
-	Resource string
+	Group         string
+	Version       string
+	Resource      string
+	ClusterScoped bool
 }
 
 func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorNamespace, clusterNamespace,
 	groupName, versionResource, operatorName string, customResources []CustomResource, args []string) {
+	RestoreCrdWithScope(ctx, k8sclientset, operatorNamespace, clusterNamespace, groupName, versionResource, operatorName, customResources, false, args)
+}
+
+func RestoreCrdWithScope(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorNamespace, clusterNamespace,
+	groupName, versionResource, operatorName string, customResources []CustomResource, clusterScoped bool, args []string) {
 	crd := args[0]
 
 	var crName string
@@ -50,12 +56,18 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	}
 
 	logging.Info("Detecting which resources to restore for crd %q", crd)
-	crdList, err := k8sclientset.ListResourcesDynamically(ctx, groupName, versionResource, crd, clusterNamespace)
+	var crdList []unstructured.Unstructured
+	var err error
+	if clusterScoped {
+		crdList, err = k8sclientset.ListClusterScopedResourcesDynamically(ctx, groupName, versionResource, crd)
+	} else {
+		crdList, err = k8sclientset.ListResourcesDynamically(ctx, groupName, versionResource, crd, clusterNamespace)
+	}
 	if err != nil {
 		logging.Fatal(fmt.Errorf("Failed to list resources for crd %v", err))
 	}
 	if len(crdList) == 0 {
-		logging.Info("No Ceph CRDs found to restore")
+		logging.Info("No CRDs found to restore")
 		return
 	}
 
@@ -106,7 +118,11 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	logging.Info("Removing finalizers from %s/%s", crd, crName)
 
 	jsonPatchData, _ := json.Marshal(crds.DefaultResourceRemoveFinalizers)
-	err = k8sclientset.PatchResourcesDynamically(ctx, groupName, versionResource, crd, clusterNamespace, crName, types.MergePatchType, jsonPatchData)
+	if clusterScoped {
+		err = k8sclientset.PatchClusterScopedResourcesDynamically(ctx, groupName, versionResource, crd, crName, types.MergePatchType, jsonPatchData)
+	} else {
+		err = k8sclientset.PatchResourcesDynamically(ctx, groupName, versionResource, crd, clusterNamespace, crName, types.MergePatchType, jsonPatchData)
+	}
 	if err != nil {
 		logging.Fatal(fmt.Errorf("Failed to update resource %q for crd. %v", crName, err))
 	}
@@ -115,8 +131,16 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	crdResource.SetUID("")
 	crdResource.SetSelfLink("")
 	crdResource.SetCreationTimestamp(v1.Time{})
+	crdResource.SetOwnerReferences(nil)
+	crdResource.SetDeletionTimestamp(nil)
+	unstructured.RemoveNestedField(crdResource.Object, "metadata", "deletionGracePeriodSeconds")
+	crdResource.SetManagedFields(nil)
 	logging.Info("Re-creating the CR %s from dynamic resource", crd)
-	_, err = k8sclientset.CreateResourcesDynamically(ctx, groupName, versionResource, crd, &crdResource, clusterNamespace)
+	if clusterScoped {
+		_, err = k8sclientset.CreateClusterScopedResourcesDynamically(ctx, groupName, versionResource, crd, &crdResource)
+	} else {
+		_, err = k8sclientset.CreateResourcesDynamically(ctx, groupName, versionResource, crd, &crdResource, clusterNamespace)
+	}
 	if err != nil {
 		logging.Fatal((fmt.Errorf("Failed to create updated resource %q for crd. %v", crName, err)))
 	}
@@ -130,6 +154,70 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	logging.Info("CR is successfully restored. Please watch the operator logs and check the crd")
 }
 
+func RestoreDeletedClusterScopedCR(ctx context.Context, k8sclientset *k8sutil.Clientsets, groupName, version, resource string) {
+	logging.Info("Checking if %s needs to be restored", resource)
+	crdList, err := k8sclientset.ListClusterScopedResourcesDynamically(ctx, groupName, version, resource)
+	if err != nil {
+		logging.Warning("Failed to list %s: %v", resource, err)
+		return
+	}
+
+	for _, cr := range crdList {
+		if cr.GetDeletionTimestamp() == nil {
+			continue
+		}
+		crName := cr.GetName()
+		logging.Info("Restoring deleted %s/%s", resource, crName)
+
+		jsonPatchData, _ := json.Marshal(crds.DefaultResourceRemoveFinalizers)
+		if err := k8sclientset.PatchClusterScopedResourcesDynamically(ctx, groupName, version, resource, crName, types.MergePatchType, jsonPatchData); err != nil {
+			logging.Fatal(fmt.Errorf("Failed to remove finalizers from %s/%s: %v", resource, crName, err))
+		}
+
+		newCR := cr.DeepCopy()
+		newCR.SetResourceVersion("")
+		newCR.SetUID("")
+		newCR.SetSelfLink("")
+		newCR.SetCreationTimestamp(v1.Time{})
+		newCR.SetOwnerReferences(nil)
+		newCR.SetDeletionTimestamp(nil)
+		unstructured.RemoveNestedField(newCR.Object, "metadata", "deletionGracePeriodSeconds")
+		newCR.SetManagedFields(nil)
+
+		if _, err := k8sclientset.CreateClusterScopedResourcesDynamically(ctx, groupName, version, resource, newCR); err != nil {
+			logging.Fatal(fmt.Errorf("Failed to re-create %s/%s: %v", resource, crName, err))
+		}
+		logging.Info("%s/%s restored successfully", resource, crName)
+		break
+	}
+}
+
+func DeleteNamespacedCRForReCreation(ctx context.Context, k8sclientset *k8sutil.Clientsets, namespace, groupName, version, resource, name string) {
+	logging.Info("Deleting %s/%s for clean re-creation by operator", resource, name)
+
+	items, err := k8sclientset.ListResourcesDynamically(ctx, groupName, version, resource, namespace)
+	if err != nil {
+		logging.Warning("Failed to list %s: %v", resource, err)
+		return
+	}
+
+	for _, item := range items {
+		if item.GetName() != name {
+			continue
+		}
+		jsonPatchData, _ := json.Marshal(crds.DefaultResourceRemoveFinalizers)
+		if err := k8sclientset.PatchResourcesDynamically(ctx, groupName, version, resource, namespace, name, types.MergePatchType, jsonPatchData); err != nil {
+			logging.Warning("Failed to remove finalizers from %s/%s: %v", resource, name, err)
+		}
+		if err := k8sclientset.DeleteResourcesDynamically(ctx, groupName, version, resource, namespace, name); err != nil {
+			logging.Warning("Failed to delete %s/%s: %v", resource, name, err)
+		}
+		logging.Info("%s/%s deleted, will be re-created by operator on scale-up", resource, name)
+		return
+	}
+	logging.Info("No %s/%s found to delete", resource, name)
+}
+
 func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorNamespace, clusterNamespace, targetUID string, customResources []CustomResource) {
 	logging.Info("Removing ownerreferences from resources with matching uid %s", targetUID)
 
@@ -140,7 +228,13 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 			Resource: crd.Resource,
 		}
 
-		crList, err := k8sclientset.ListResourcesDynamically(ctx, crd.Group, crd.Version, crd.Resource, clusterNamespace)
+		var crList []unstructured.Unstructured
+		var err error
+		if crd.ClusterScoped {
+			crList, err = k8sclientset.ListClusterScopedResourcesDynamically(ctx, crd.Group, crd.Version, crd.Resource)
+		} else {
+			crList, err = k8sclientset.ListResourcesDynamically(ctx, crd.Group, crd.Version, crd.Resource, clusterNamespace)
+		}
 		if err != nil {
 			logging.Warning("Failed to list %s: %v", crd.Resource, err)
 			continue
@@ -163,9 +257,14 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 				logging.Info("Removing ownerReference for %s/%s", crd.Resource, cr.GetName())
 				cr.SetOwnerReferences(newOwners)
 
-				_, err := k8sclientset.Dynamic.Resource(gvr).Namespace(clusterNamespace).Update(ctx, &cr, v1.UpdateOptions{})
-				if err != nil {
-					logging.Fatal(fmt.Errorf("Failed to update ownerReferences for %s/%s: %v", crd.Resource, cr.GetName(), err))
+				var updateErr error
+				if crd.ClusterScoped {
+					_, updateErr = k8sclientset.Dynamic.Resource(gvr).Update(ctx, &cr, v1.UpdateOptions{})
+				} else {
+					_, updateErr = k8sclientset.Dynamic.Resource(gvr).Namespace(clusterNamespace).Update(ctx, &cr, v1.UpdateOptions{})
+				}
+				if updateErr != nil {
+					logging.Fatal(fmt.Errorf("Failed to update ownerReferences for %s/%s: %v", crd.Resource, cr.GetName(), updateErr))
 				}
 			}
 		}
