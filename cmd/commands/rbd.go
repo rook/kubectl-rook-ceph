@@ -50,6 +50,27 @@ var listCmdRbd = &cobra.Command{
 	},
 }
 
+var fastDiffCmd = &cobra.Command{
+	Use:   "fast-diff",
+	Short: "Check the exclusive-lock, object-map and fast-diff features of rbd images",
+}
+
+var fastDiffStatusCmd = &cobra.Command{
+	Use:   "status",
+	Short: "List rbd images that miss a fast-diff feature or have an invalid object map",
+	Args:  cobra.NoArgs,
+	Run: func(cmd *cobra.Command, args []string) {
+		pool, _ := cmd.Flags().GetString("pool")
+		radosNamespace, _ := cmd.Flags().GetString("rados-namespace")
+		if err := rbd.FastDiffStatus(cmd.Context(), clientSets, operatorNamespace, cephClusterNamespace, pool, radosNamespace); err != nil {
+			logging.Fatal(err)
+		}
+	},
+}
+
 func init() {
-	RbdCmd.AddCommand(listCmdRbd)
+	fastDiffCmd.PersistentFlags().String("pool", "", "Limit to this block pool (default: all block pools)")
+	fastDiffCmd.PersistentFlags().String("rados-namespace", "", "Limit to this rados namespace")
+	fastDiffCmd.AddCommand(fastDiffStatusCmd)
+	RbdCmd.AddCommand(listCmdRbd, fastDiffCmd)
 }
