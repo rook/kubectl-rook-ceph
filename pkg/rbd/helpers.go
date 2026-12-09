@@ -82,6 +82,16 @@ func (info rbdInfo) missingFeatures(want []string) []string {
 	return missing
 }
 
+// hasInvalidFlags reports whether the object-map or fast-diff is flagged invalid.
+func (info rbdInfo) hasInvalidFlags() bool {
+	for _, f := range info.Flags {
+		if f == flagObjectMapInvalid || f == flagFastDiffInvalid {
+			return true
+		}
+	}
+	return false
+}
+
 // isSecondary reports whether the image is a non-primary mirrored image.
 func (info rbdInfo) isSecondary() bool {
 	return info.Mirroring != nil && info.Mirroring.State == "enabled" && !info.Mirroring.Primary
@@ -98,4 +108,26 @@ func watcherCount(ctx context.Context, clientsets *k8sutil.Clientsets, operatorN
 		return 0, err
 	}
 	return len(st.Watchers), nil
+}
+
+// userSnapshots returns the names of the user snapshots of the image,
+// skipping trash and other internal snapshot namespaces.
+func userSnapshots(ctx context.Context, clientsets *k8sutil.Clientsets, operatorNamespace, clusterNamespace string, spec string) ([]string, error) {
+	var snaps []struct {
+		Name      string `json:"name"`
+		Namespace *struct {
+			Type string `json:"type"`
+		} `json:"namespace"`
+	}
+	if err := rbdJSON(ctx, clientsets, operatorNamespace, clusterNamespace, &snaps, "snap", "ls", spec); err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, s := range snaps {
+		if s.Namespace != nil && s.Namespace.Type != "" && s.Namespace.Type != "user" {
+			continue
+		}
+		names = append(names, s.Name)
+	}
+	return names, nil
 }
