@@ -34,7 +34,23 @@ kubectl rook-ceph rbd fast-diff status
 
 The PVC is read from the ceph-csi image metadata and shows `---` when it is not set.
 `(in use)` means a client watches the image and `(secondary)` that it is a mirrored
-secondary.
+secondary; `enable` skips both.
 
-Missing features and invalid maps are only reported. The command exits non-zero if an
+Missing features and invalid maps (on the image or its snapshots) are only reported. The command exits non-zero if an
 image could not be inspected, so a failure is never mistaken for a healthy cluster.
+
+### Enable
+
+Enable the missing features and rebuild the invalid object maps (of the image and of
+its user snapshots). Pass `--all` or images as `pool/[rados-namespace/]image` (a bare
+image name works together with `--pool`).
+
+```bash
+kubectl rook-ceph rbd fast-diff enable --all --dry-run
+kubectl rook-ceph rbd fast-diff enable replicapool/csi-vol-4277…
+```
+
+Images that are mirrored secondaries or mapped (have watchers) are skipped, so scale
+down the workload using the PVC first. The watchers are checked again before every
+change, and the result is verified at the end. The command exits non-zero if any image
+failed and can safely be run again.
