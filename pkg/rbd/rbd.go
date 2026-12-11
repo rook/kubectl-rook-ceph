@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -125,4 +126,54 @@ func printBlockPoolNames(blockPoolNames map[string]poolData) {
 			}
 		}
 	}
+}
+
+// imageRef identifies an RBD image by pool, rados namespace and name.
+type imageRef struct {
+	Pool           string
+	RadosNamespace string
+	Name           string
+}
+
+func (i imageRef) spec() string {
+	if i.RadosNamespace != "" {
+		return fmt.Sprintf("%s/%s/%s", i.Pool, i.RadosNamespace, i.Name)
+	}
+	return fmt.Sprintf("%s/%s", i.Pool, i.Name)
+}
+
+// listImageRefs returns the images of the CephBlockPools, optionally limited to
+// one pool and/or one rados namespace. The pool's default namespace is always
+// included unless a rados namespace is requested.
+func listImageRefs(ctx context.Context, clientsets *k8sutil.Clientsets, operatorNamespace, clusterNamespace, pool, radosNamespace string) ([]imageRef, error) {
+	pools := fetchBlockPools(ctx, clientsets, clusterNamespace)
+	pools = fetchBlockPoolNamespaces(ctx, clientsets, clusterNamespace, pools)
+	if pool != "" {
+		pools = map[string]poolData{pool: pools[pool]}
+	}
+
+	var refs []imageRef
+	for poolName, info := range pools {
+		namespaces := append([]string{""}, info.namespaceList...)
+		if radosNamespace != "" {
+			if pool == "" && !slices.Contains(info.namespaceList, radosNamespace) {
+				continue
+			}
+			namespaces = []string{radosNamespace}
+		}
+		for _, namespace := range namespaces {
+			images, err := getRBDImages(ctx, clientsets, poolName, namespace, operatorNamespace, clusterNamespace)
+			if err != nil {
+				return nil, fmt.Errorf("failed to list images for pool %s and namespace %q: %w", poolName, namespace, err)
+			}
+			for _, image := range images {
+				if image == "---" {
+					continue
+				}
+				refs = append(refs, imageRef{Pool: poolName, RadosNamespace: namespace, Name: image})
+			}
+		}
+	}
+
+	return refs, nil
 }

@@ -83,6 +83,13 @@ runs:
         set -ex
         kubectl rook-ceph ${NS_OPT} rbd ls replicapool
 
+    - name: Rbd fast-diff status and dry-run enable
+      shell: bash --noprofile --norc -eo pipefail -x {0}
+      run: |
+        set -ex
+        kubectl rook-ceph ${NS_OPT} rbd fast-diff status
+        kubectl rook-ceph ${NS_OPT} rbd fast-diff enable --all --dry-run
+
     - name: Flatten a PVC clone
       shell: bash --noprofile --norc -eo pipefail -x {0}
       run: |
