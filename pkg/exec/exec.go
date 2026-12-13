@@ -21,6 +21,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 
 	"github.com/rook/kubectl-rook-ceph/pkg/k8sutil"
@@ -29,7 +30,9 @@ import (
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/remotecommand"
+	"k8s.io/streaming/pkg/httpstream"
 )
 
 var (
@@ -134,9 +137,9 @@ func RunShellInLabeledPod(ctx context.Context, clientsets *k8sutil.Clientsets, c
 			TTY:       true,
 		}, scheme.ParameterCodec)
 
-	executor, err := remotecommand.NewSPDYExecutor(clientsets.KubeConfig, "POST", req.URL())
+	executor, err := createExecutor(req.URL(), clientsets.KubeConfig)
 	if err != nil {
-		return fmt.Errorf("failed to create SPDYExecutor. %w", err)
+		return fmt.Errorf("failed to create remote command executor. %w", err)
 	}
 
 	err = executor.StreamWithContext(ctx, remotecommand.StreamOptions{
@@ -195,6 +198,25 @@ func RunCommandInPod(ctx context.Context, clientsets *k8sutil.Clientsets, cmd st
 	return out, err
 }
 
+// Function taken from the official kubernetes/kubectl repository:
+// https://github.com/kubernetes/kubectl/blob/9c3ad25b9bb3fd8dd67b5a53640e513264efd660/pkg/cmd/exec/exec.go#L164-L179
+// createExecutor returns the Executor or an error if one occurred.
+func createExecutor(url *url.URL, config *rest.Config) (remotecommand.Executor, error) {
+	// WebSockets is always attempted first, falling back to SPDY.
+	// WebSocketExecutor must be "GET" method as described in RFC 6455 Sec. 4.1 (page 17).
+	websocketExec, err := remotecommand.NewWebSocketExecutor(config, "GET", url.String())
+	if err != nil {
+		return nil, err
+	}
+	spdyExec, err := remotecommand.NewSPDYExecutor(config, "POST", url)
+	if err != nil {
+		return nil, err
+	}
+	return remotecommand.NewFallbackExecutor(websocketExec, spdyExec, func(err error) bool {
+		return httpstream.IsUpgradeFailure(err) || httpstream.IsHTTPSProxyError(err)
+	})
+}
+
 // execCmdInPod exec command on specific pod and wait the command's output.
 func execCmdInPod(ctx context.Context, clientsets *k8sutil.Clientsets,
 	command, podName, containerName, podNamespace, clusterNamespace string,
@@ -244,9 +266,9 @@ func execCmdInPod(ctx context.Context, clientsets *k8sutil.Clientsets,
 			TTY:       false,
 		}, scheme.ParameterCodec)
 
-	exec, err := remotecommand.NewSPDYExecutor(clientsets.KubeConfig, "POST", req.URL())
+	exec, err := createExecutor(req.URL(), clientsets.KubeConfig)
 	if err != nil {
-		return fmt.Errorf("failed to create SPDYExecutor. %w", err)
+		return fmt.Errorf("failed to create remote command executor. %w", err)
 	}
 
 	// returnOutput is true, the command's output will be print on shell directly with os.Stdout or os.Stderr
