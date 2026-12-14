@@ -141,7 +141,9 @@ func (f *CephFilesystem) getExternalClusterDetails() (string, string, string) {
 	}
 	monpoint := cm.Data["csi-cluster-config-json"]
 	var monip []monitor
-	json.Unmarshal([]byte(monpoint), &monip)
+	if err := json.Unmarshal([]byte(monpoint), &monip); err != nil {
+		logging.Fatal(fmt.Errorf("failed to parse csi-cluster-config-json in %s/rook-ceph-mon-endpoints: %v", f.ClusterNamespace, err))
+	}
 	for _, mp := range monip {
 		if len(mp.Monitors) == 0 || mp.Monitors[0] == "" {
 			logging.Fatal(fmt.Errorf("mon ip for %s/rook-ceph-mon-endpoints with clusterID:%q is empty", f.ClusterNamespace, mp.ClusterID))

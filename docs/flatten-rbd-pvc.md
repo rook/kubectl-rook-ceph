@@ -10,3 +10,10 @@ By flattening RBD images, we can bypass the problems specific to non-flattened c
 ```bash
 kubectl rook-ceph flatten-rbd-pvc rbd-pvc-clone
 ```
+
+By default, the command refuses to flatten an image that has watchers, such as one mapped by a pod that mounts the PVC.
+Pass `--allow-in-use` to flatten it anyway.
+
+```bash
+kubectl rook-ceph flatten-rbd-pvc --allow-in-use rbd-pvc-clone
+```
