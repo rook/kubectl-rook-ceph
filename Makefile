@@ -18,6 +18,11 @@
 # the account API out of preview.
 GOFLAGS ?= -tags=ceph_preview
 
+# The one home of the golangci-lint version; CI reads it through
+# print-golangci-version.
+GOLANGCI_LINT_VERSION ?= v2.16.0
+GOLANGCI_LINT := $(CURDIR)/bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
+
 build:
 	gofmt -w $(shell find . -type f -name '*.go')
 	@echo
@@ -30,9 +35,25 @@ test:
 	@echo "running unit tests"
 	go test ./...
 
+.PHONY: lint fmt print-golangci-version
+lint: $(GOLANGCI_LINT)
+	$(GOLANGCI_LINT) run ./...
+
+fmt: $(GOLANGCI_LINT)
+	$(GOLANGCI_LINT) fmt ./...
+
+print-golangci-version:
+	@echo $(GOLANGCI_LINT_VERSION)
+
+$(GOLANGCI_LINT):
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $(@D) $(GOLANGCI_LINT_VERSION)
+	mv $(@D)/golangci-lint $@
+
 help :
 	@echo "build : Create go binary."
 	@echo "test  : Runs unit tests"
+	@echo "lint  : Runs golangci-lint."
+	@echo "fmt   : Formats go sources with golangci-lint."
 	@echo "clean : Remove go binary file."
 
 codegen:

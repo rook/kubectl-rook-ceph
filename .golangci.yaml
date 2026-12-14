@@ -1,0 +1,40 @@
+---
+version: "2"
+run:
+  build-tags:
+    # Mirrors the Makefile's GOFLAGS, so `make lint` analyzes the build
+    # `make build` produces.
+    - ceph_preview
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - gosec
+    - ineffassign
+    - staticcheck
+    - unused
+  exclusions:
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    # staticcheck's quickfix suggestions that rook/rook also excludes.
+    rules:
+      - linters:
+          - staticcheck
+        text: "QF1008:" # could remove embedded field "ObjectMeta" from selector (staticcheck)
+      - linters:
+          - staticcheck
+        text: "QF1007:" # could merge conditional assignment into variable declaration (staticcheck)
+      - linters:
+          - staticcheck
+        text: "QF1001:" # could apply De Morgan's law (staticcheck)
+      - linters:
+          - staticcheck
+        text: "QF1006:" # could lift into loop condition (staticcheck)
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
