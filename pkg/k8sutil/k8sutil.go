@@ -83,14 +83,14 @@ func UpdateConfigMap(ctx context.Context, k8sclientset kubernetes.Interface, nam
 	logging.Info("configmap/%s patched\n", configMapName)
 }
 
-func SetDeploymentScale(ctx context.Context, k8sclientset kubernetes.Interface, namespace, deploymentName string, scaleCount int) error {
+func SetDeploymentScale(ctx context.Context, k8sclientset kubernetes.Interface, namespace, deploymentName string, scaleCount int32) error {
 	scale := &autoscalingv1.Scale{
 		ObjectMeta: v1.ObjectMeta{
 			Name:      deploymentName,
 			Namespace: namespace,
 		},
 		Spec: autoscalingv1.ScaleSpec{
-			Replicas: int32(scaleCount),
+			Replicas: scaleCount,
 		},
 	}
 	_, err := k8sclientset.AppsV1().Deployments(namespace).UpdateScale(ctx, deploymentName, scale, v1.UpdateOptions{})

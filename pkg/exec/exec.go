@@ -147,8 +147,8 @@ func RunShellInLabeledPod(ctx context.Context, clientsets *k8sutil.Clientsets, c
 		Stdout: os.Stdout,
 		Tty:    true,
 		TerminalSizeQueue: &terminalSizeQueue{size: &remotecommand.TerminalSize{
-			Width:  uint16(width),
-			Height: uint16(height),
+			Width:  uint16(width),  //nolint:gosec // term.GetSize derives this from a 16-bit OS field, so it always fits
+			Height: uint16(height), //nolint:gosec // term.GetSize derives this from a 16-bit OS field, so it always fits
 		}},
 	})
 	if err != nil {
