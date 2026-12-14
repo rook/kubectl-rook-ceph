@@ -220,8 +220,8 @@ func createExecutor(url *url.URL, config *rest.Config) (remotecommand.Executor, 
 // execCmdInPod exec command on specific pod and wait the command's output.
 func execCmdInPod(ctx context.Context, clientsets *k8sutil.Clientsets,
 	command, podName, containerName, podNamespace, clusterNamespace string,
-	args []string, stdout, stderr io.Writer, returnOutput, skipConf bool) error {
-
+	args []string, stdout, stderr io.Writer, returnOutput, skipConf bool,
+) error {
 	if len(args) < 1 {
 		return fmt.Errorf("no arg passed to exec with %q command", command)
 	}

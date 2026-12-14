@@ -509,7 +509,6 @@ func unMarshaljson(list string) []fsStruct {
 
 // deleteSnapshot deletes the subvolume snapshot
 func (f *CephFilesystem) deleteSnapshot(fs, subvol, svg, snap string) {
-
 	f.deleteOmapForSnapshot(snap, fs)
 	cmd := "ceph"
 	args := []string{"fs", "subvolume", "snapshot", "rm", fs, subvol, snap, svg}
@@ -755,7 +754,6 @@ func (f *CephFilesystem) getNfsExportPath(clusterName, subvolId string) string {
 // hence, replacing 'csi-vol-' to 'csi.volume.' to get the omapval
 // it also returns the subvolume id
 func getOmapVal(subVol string) (string, string) {
-
 	splitSubvol := strings.SplitAfterN(subVol, "-", 3)
 	if len(splitSubvol) < 3 {
 		return "", ""
@@ -771,7 +769,6 @@ func getOmapVal(subVol string) (string, string) {
 // which is similar to volume name csi-snap-427774b4-340b-11ed-8d66-0242ac110005
 // hence, replacing 'csi-snap-' to 'csi.snap.'
 func getSnapOmapVal(snap string) (string, string) {
-
 	splitSnap := strings.SplitAfterN(snap, "-", 3)
 	if len(splitSnap) < 3 {
 		return "", ""

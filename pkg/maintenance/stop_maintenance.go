@@ -30,7 +30,6 @@ import (
 )
 
 func StopMaintenance(ctx context.Context, k8sclientset kubernetes.Interface, clusterNamespace, deploymentName string) {
-
 	err := stopMaintenance(ctx, k8sclientset, clusterNamespace, deploymentName)
 	if err != nil {
 		logging.Fatal(err)

@@ -40,7 +40,8 @@ type CustomResource struct {
 }
 
 func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorNamespace, clusterNamespace,
-	groupName, versionResource, operatorName string, customResources []CustomResource, args []string) {
+	groupName, versionResource, operatorName string, customResources []CustomResource, args []string,
+) {
 	crd := args[0]
 
 	var crName string
@@ -120,7 +121,7 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	logging.Info("Re-creating the CR %s from dynamic resource", crd)
 	_, err = k8sclientset.CreateResourcesDynamically(ctx, groupName, versionResource, crd, &crdResource, clusterNamespace)
 	if err != nil {
-		logging.Fatal((fmt.Errorf("failed to create updated resource %q for crd. %v", crName, err)))
+		logging.Fatal(fmt.Errorf("failed to create updated resource %q for crd. %v", crName, err))
 	}
 
 	logging.Info("Scaling up the operator")

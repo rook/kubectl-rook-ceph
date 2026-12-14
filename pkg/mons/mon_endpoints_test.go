@@ -134,7 +134,6 @@ func TestGetMonEndpoint(t *testing.T) {
 
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-
 			newClient := fake.NewSimpleClientset
 			k8s := newClient()
 			clientsets := k8sutil.Clientsets{

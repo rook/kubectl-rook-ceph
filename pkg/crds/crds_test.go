@@ -42,7 +42,6 @@ func NewUnstructuredData(version, kind, name string) *unstructured.Unstructured 
 }
 
 func TestDeleteCustomResources(t *testing.T) {
-
 	type MockListResourcesDynamically struct {
 		items []unstructured.Unstructured
 		err   error
@@ -64,7 +63,7 @@ func TestDeleteCustomResources(t *testing.T) {
 		err error
 	}
 
-	var cases = []struct {
+	cases := []struct {
 		name     string
 		given    given
 		expected expected

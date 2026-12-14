@@ -266,11 +266,13 @@ func TestPrintReportErrorsOnUnknownCategories(t *testing.T) {
 func TestPrintReportFullOutput(t *testing.T) {
 	results := []CheckResult{
 		{Name: "Ceph Cluster Health", Category: "Storage", Status: StatusOK, Message: "HEALTH_OK"},
-		{Name: "Mon Distribution", Category: "K8s Resources", Status: StatusWarning, Message: "2 mon pods on 2 nodes (at least 3 recommended)",
+		{
+			Name: "Mon Distribution", Category: "K8s Resources", Status: StatusWarning, Message: "2 mon pods on 2 nodes (at least 3 recommended)",
 			Items: []CheckItem{
 				{Name: "mon-a", Status: "Running", Node: "node1"},
 				{Name: "mon-b", Status: "Running", Node: "node1"},
-			}},
+			},
+		},
 		{Name: "MGR Status", Category: "K8s Resources", Status: StatusOK, Message: "1 mgr pod(s) running"},
 	}
 
