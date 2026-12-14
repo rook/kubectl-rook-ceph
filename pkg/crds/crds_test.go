@@ -19,13 +19,18 @@ package crds
 import (
 	"context"
 	"fmt"
+	"testing"
+	"time"
+
 	"github.com/golang/mock/gomock"
 	"github.com/rook/kubectl-rook-ceph/pkg/k8sutil"
 	"github.com/stretchr/testify/assert"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"testing"
+	"k8s.io/client-go/kubernetes/fake"
 )
 
 func NewUnstructuredData(version, kind, name string) *unstructured.Unstructured {
@@ -240,6 +245,46 @@ func TestDeleteCustomResources(t *testing.T) {
 			}
 
 			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestEnsureClusterIsEmptyStopsWhenContextEnds(t *testing.T) {
+	const namespace = "rook-ceph"
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	expired, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancelExpired()
+
+	cases := []struct {
+		name    string
+		ctx     context.Context
+		wantErr error
+	}{
+		{name: "interrupted", ctx: cancelled, wantErr: context.Canceled},
+		{name: "timed out", ctx: expired},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// A pod that never goes away keeps the wait looping until its context ends.
+			clientset := fake.NewClientset(&corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+				Name:      "rook-ceph-mon-a",
+				Namespace: namespace,
+				Labels:    map[string]string{"rook_cluster": namespace},
+			}})
+
+			done := make(chan error, 1)
+			go func() { done <- ensureClusterIsEmpty(tc.ctx, clientset, namespace) }()
+			select {
+			case err := <-done:
+				if tc.wantErr == nil {
+					assert.NoError(t, err)
+				} else {
+					assert.ErrorIs(t, err, tc.wantErr)
+				}
+			case <-time.After(timeOutCheckResources):
+				t.Fatal("ensureClusterIsEmpty kept waiting after its context ended")
+			}
 		})
 	}
 }

@@ -88,7 +88,9 @@ func DeleteCustomResources(ctx context.Context, clientsets k8sutil.ClientsetsInt
 		logging.Fatal(err)
 	}
 	k8sutil.DeleteDeployment(ctx, k8sClientSet, clusterNamespace, toolBoxDeployment)
-	ensureClusterIsEmpty(ctx, k8sClientSet, clusterNamespace)
+	if err := ensureClusterIsEmpty(ctx, k8sClientSet, clusterNamespace); err != nil {
+		logging.Fatal(err)
+	}
 	logging.Info("done")
 }
 
@@ -179,9 +181,9 @@ func updatingFinalizers(ctx context.Context, clientsets k8sutil.ClientsetsInterf
 	return nil
 }
 
-func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface, clusterNamespace string) {
+func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface, clusterNamespace string) error {
 	logging.Info("waiting to clean up resources")
-	ctx, cancel := context.WithTimeout(context.Background(), maxExecutionTime)
+	ctx, cancel := context.WithTimeout(ctx, maxExecutionTime)
 	defer cancel()
 
 	for {
@@ -193,7 +195,7 @@ func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface
 			}
 
 			if len(pods.Items) == 0 {
-				return
+				return nil
 			}
 
 			logging.Info("%d pods still alive, removing....", len(pods.Items))
@@ -213,8 +215,11 @@ func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface
 			}
 
 		case <-ctx.Done():
-			logging.Info("Timeout reached, exiting cleanup loop")
-			return
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				logging.Info("Timeout reached, exiting cleanup loop")
+				return nil
+			}
+			return errors.Wrap(ctx.Err(), "interrupted while waiting for cluster pods to be removed")
 		}
 	}
 }
