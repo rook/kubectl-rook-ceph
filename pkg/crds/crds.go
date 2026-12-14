@@ -26,7 +26,6 @@ import (
 	"github.com/rook/kubectl-rook-ceph/pkg/logging"
 	corev1 "k8s.io/api/core/v1"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
@@ -268,8 +267,8 @@ func pruneJobs(ctx context.Context, k8sClientSet kubernetes.Interface, clusterNa
 	for _, job := range jobs.Items {
 		logging.Info("job %s exists removing....", job.Name)
 		var gracePeriod int64
-		propagation := metav1.DeletePropagationForeground
-		options := &metav1.DeleteOptions{GracePeriodSeconds: &gracePeriod, PropagationPolicy: &propagation}
+		propagation := v1.DeletePropagationForeground
+		options := &v1.DeleteOptions{GracePeriodSeconds: &gracePeriod, PropagationPolicy: &propagation}
 		if err := k8sClientSet.BatchV1().Jobs(clusterNamespace).Delete(ctx, job.Name, *options); err != nil {
 			if !k8sErrors.IsNotFound(err) {
 				return errors.Wrapf(err, "failed to delete job %q", job.Name)

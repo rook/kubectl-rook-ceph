@@ -52,7 +52,7 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	logging.Info("Detecting which resources to restore for crd %q", crd)
 	crdList, err := k8sclientset.ListResourcesDynamically(ctx, groupName, versionResource, crd, clusterNamespace)
 	if err != nil {
-		logging.Fatal(fmt.Errorf("Failed to list resources for crd %v", err))
+		logging.Fatal(fmt.Errorf("failed to list resources for crd %v", err))
 	}
 	if len(crdList) == 0 {
 		logging.Info("No Ceph CRDs found to restore")
@@ -80,7 +80,7 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	_, _ = fmt.Scanf("%s", &answer)
 	err = mons.PromptToContinueOrCancel("yes", answer)
 	if err != nil {
-		logging.Fatal(fmt.Errorf("Restoring the resource %s cancelled", crName))
+		logging.Fatal(fmt.Errorf("restoring the resource %s cancelled", crName))
 	}
 	logging.Info("Proceeding with restoring deleting CR")
 
@@ -92,7 +92,7 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 			logging.Fatal(er)
 		}
 		if deploy.Status.ReadyReplicas != 0 {
-			logging.Fatal(fmt.Errorf("Failed to scale down the operator deployment. %v", err))
+			logging.Fatal(fmt.Errorf("failed to scale down the operator deployment. %v", err))
 		}
 	}
 
@@ -110,7 +110,7 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	jsonPatchData, _ := json.Marshal(crds.DefaultResourceRemoveFinalizers)
 	err = k8sclientset.PatchResourcesDynamically(ctx, groupName, versionResource, crd, clusterNamespace, crName, types.MergePatchType, jsonPatchData)
 	if err != nil {
-		logging.Fatal(fmt.Errorf("Failed to update resource %q for crd. %v", crName, err))
+		logging.Fatal(fmt.Errorf("failed to update resource %q for crd. %v", crName, err))
 	}
 
 	crdResource.SetResourceVersion("")
@@ -120,7 +120,7 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	logging.Info("Re-creating the CR %s from dynamic resource", crd)
 	_, err = k8sclientset.CreateResourcesDynamically(ctx, groupName, versionResource, crd, &crdResource, clusterNamespace)
 	if err != nil {
-		logging.Fatal((fmt.Errorf("Failed to create updated resource %q for crd. %v", crName, err)))
+		logging.Fatal((fmt.Errorf("failed to create updated resource %q for crd. %v", crName, err)))
 	}
 
 	logging.Info("Scaling up the operator")
@@ -167,7 +167,7 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 
 				_, err := k8sclientset.Dynamic.Resource(gvr).Namespace(clusterNamespace).Update(ctx, &cr, v1.UpdateOptions{})
 				if err != nil {
-					logging.Fatal(fmt.Errorf("Failed to update ownerReferences for %s/%s: %v", crd.Resource, cr.GetName(), err))
+					logging.Fatal(fmt.Errorf("failed to update ownerReferences for %s/%s: %v", crd.Resource, cr.GetName(), err))
 				}
 			}
 		}
@@ -187,7 +187,7 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 				// Update the Secret without ownerReferences.
 				_, err := k8sclientset.Kube.CoreV1().Secrets(clusterNamespace).Update(ctx, &secret, v1.UpdateOptions{})
 				if err != nil {
-					logging.Fatal(errors.Wrapf(err, "Failed to update ownerReferences for secret %s", secret.Name))
+					logging.Fatal(errors.Wrapf(err, "failed to update ownerReferences for secret %s", secret.Name))
 				}
 				logging.Info("Removed ownerReference for Secret: %s\n", secret.Name)
 			}
@@ -209,7 +209,7 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 				// Update the Secret without ownerReferences.
 				_, err := k8sclientset.Kube.CoreV1().ConfigMaps(clusterNamespace).Update(ctx, &cm, v1.UpdateOptions{})
 				if err != nil {
-					logging.Fatal(errors.Wrapf(err, "Failed to update ownerReferences for configmaps %s", cm.Name))
+					logging.Fatal(errors.Wrapf(err, "failed to update ownerReferences for configmaps %s", cm.Name))
 				}
 				logging.Info("Removed ownerReference for configmap: %s\n", cm.Name)
 			}
@@ -231,7 +231,7 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 				// Update the Secret without ownerReferences.
 				_, err := k8sclientset.Kube.CoreV1().Services(clusterNamespace).Update(ctx, &service, v1.UpdateOptions{})
 				if err != nil {
-					logging.Fatal(errors.Wrapf(err, "Failed to update ownerReferences for service %s", service.Name))
+					logging.Fatal(errors.Wrapf(err, "failed to update ownerReferences for service %s", service.Name))
 				}
 				logging.Info("Removed ownerReference for service: %s\n", service.Name)
 			}
@@ -253,7 +253,7 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 				// Update the Secret without ownerReferences.
 				_, err := k8sclientset.Kube.AppsV1().Deployments(clusterNamespace).Update(ctx, &deploy, v1.UpdateOptions{})
 				if err != nil {
-					logging.Fatal(errors.Wrapf(err, "Failed to update ownerReferences for deployemt %s", deploy.Name))
+					logging.Fatal(errors.Wrapf(err, "failed to update ownerReferences for deployment %s", deploy.Name))
 				}
 				logging.Info("Removed ownerReference for deployment: %s\n", deploy.Name)
 			}
@@ -275,7 +275,7 @@ func removeOwnerRefOfUID(ctx context.Context, k8sclientset *k8sutil.Clientsets, 
 				// Update the Secret without ownerReferences.
 				_, err := k8sclientset.Kube.CoreV1().PersistentVolumeClaims(clusterNamespace).Update(ctx, &pvc, v1.UpdateOptions{})
 				if err != nil {
-					logging.Fatal(errors.Wrapf(err, "Failed to update ownerReferences for pvc %s", pvc.Name))
+					logging.Fatal(errors.Wrapf(err, "failed to update ownerReferences for pvc %s", pvc.Name))
 				}
 				logging.Info("Removed ownerReference for pvc: %s\n", pvc.Name)
 			}

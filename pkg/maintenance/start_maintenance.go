@@ -40,7 +40,7 @@ func StartMaintenance(ctx context.Context, k8sclientset kubernetes.Interface, cl
 func startmaintenance(ctx context.Context, k8sclientset kubernetes.Interface, clusterNamespace, deploymentName, alternateImageValue string) error {
 	originalDeployment, err := k8sutil.GetDeployment(ctx, k8sclientset, clusterNamespace, deploymentName)
 	if err != nil {
-		return fmt.Errorf("Missing mon or osd deployment name %s. %v\n", deploymentName, err)
+		return fmt.Errorf("missing mon or osd deployment name %s. %v", deploymentName, err)
 	}
 
 	// We need to dereference the deployment as it is required for the maintenance deployment
@@ -91,7 +91,7 @@ func startmaintenance(ctx context.Context, k8sclientset kubernetes.Interface, cl
 
 	maintenanceDeployment, err := k8sclientset.AppsV1().Deployments(clusterNamespace).Create(ctx, maintenanceDeploymentSpec, v1.CreateOptions{})
 	if err != nil {
-		return fmt.Errorf("Error creating deployment %s. %v\n", maintenanceDeploymentSpec, err)
+		return fmt.Errorf("error creating deployment %s. %v", maintenanceDeploymentSpec, err)
 	}
 	logging.Info("ensure the maintenance deployment %s is scaled up\n", deploymentName)
 
