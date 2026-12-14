@@ -39,7 +39,9 @@ var DestroyClusterCmd = &cobra.Command{
 		ctx := cmd.Context()
 		var answer string
 		logging.Warning(destroyClusterQuestion, cephClusterNamespace)
-		fmt.Scanf("%s", &answer)
+		// Ignored: with ROOK_PLUGIN_SKIP_PROMPTS there may be no input to read,
+		// and a failed read is otherwise rejected below.
+		_, _ = fmt.Scanf("%s", &answer)
 		err := mons.PromptToContinueOrCancel(destroyClusterAnswer, answer)
 		if err != nil {
 			logging.Fatal(fmt.Errorf("the response %q to confirm the cluster deletion", destroyClusterAnswer))

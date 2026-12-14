@@ -75,7 +75,9 @@ func RestoreCrd(ctx context.Context, k8sclientset *k8sutil.Clientsets, operatorN
 	logging.Info("Restoring CR %s", crName)
 	var answer string
 	logging.Warning("The resource %s was found deleted. Do you want to restore it? yes | no\n", crName)
-	fmt.Scanf("%s", &answer)
+	// Ignored: with ROOK_PLUGIN_SKIP_PROMPTS there may be no input to read,
+	// and a failed read is otherwise rejected below.
+	_, _ = fmt.Scanf("%s", &answer)
 	err = mons.PromptToContinueOrCancel("yes", answer)
 	if err != nil {
 		logging.Fatal(fmt.Errorf("Restoring the resource %s cancelled", crName))
