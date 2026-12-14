@@ -39,7 +39,6 @@ import (
 type fsStruct struct {
 	Name         string
 	MetadataName string `json:"metadata_pool"`
-	data         []string
 }
 
 type subVolumeInfo struct {
@@ -48,10 +47,7 @@ type subVolumeInfo struct {
 	state string
 }
 
-type snapshotInfo struct {
-	volumeHandle   string
-	snapshotHandle string
-}
+type snapshotInfo struct{}
 
 type monitor struct {
 	ClusterID string
@@ -339,7 +335,6 @@ func (f *CephFilesystem) listCephFSSubvolumes(
 					// check the state of the stale subvolume
 					// if it is snapshot-retained then skip listing it.
 					if state == snapshotRetained {
-						status = snapshotRetained
 						continue
 					}
 					// check if the stale subvolume has snapshots.

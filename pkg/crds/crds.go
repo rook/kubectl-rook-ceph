@@ -148,7 +148,7 @@ func deleteCustomResources(ctx context.Context, clientsets k8sutil.ClientsetsInt
 				}
 			}
 
-			itemResource, err = clientsets.GetResourcesDynamically(ctx, CephRookIoGroup, CephRookResourcesVersion, resource, item.GetName(), clusterNamespace)
+			_, err = clientsets.GetResourcesDynamically(ctx, CephRookIoGroup, CephRookResourcesVersion, resource, item.GetName(), clusterNamespace)
 			if err != nil {
 				if !k8sErrors.IsNotFound(err) {
 					return err
