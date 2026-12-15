@@ -27,7 +27,6 @@ import (
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
@@ -38,7 +37,7 @@ func RestartDeployment(ctx context.Context, k8sclientset kubernetes.Interface, n
 	data := fmt.Sprintf(`{"spec": {"template": {"metadata": {"annotations": {"kubectl.kubernetes.io/restartedAt": "%s"}}}}}`, time.Now().String())
 	_, err := deploymentsClient.Patch(ctx, deploymentName, types.StrategicMergePatchType, []byte(data), v1.PatchOptions{})
 	if err != nil {
-		logging.Error(fmt.Errorf("Failed to delete deployment %s: %v", deploymentName, err))
+		logging.Error(fmt.Errorf("failed to restart deployment %s: %v", deploymentName, err))
 	}
 
 	logging.Info("deployment.apps/%s restarted\n", deploymentName)
@@ -61,7 +60,7 @@ func WaitForPodToRun(ctx context.Context, k8sclientset kubernetes.Interface, nam
 		time.Sleep(time.Second * 5)
 	}
 
-	return corev1.Pod{}, fmt.Errorf("No pod with labels matching %s", labelSelector)
+	return corev1.Pod{}, fmt.Errorf("no pod with labels matching %s", labelSelector)
 }
 
 func UpdateConfigMap(ctx context.Context, k8sclientset kubernetes.Interface, namespace, configMapName, key, value string) {
@@ -83,19 +82,19 @@ func UpdateConfigMap(ctx context.Context, k8sclientset kubernetes.Interface, nam
 	logging.Info("configmap/%s patched\n", configMapName)
 }
 
-func SetDeploymentScale(ctx context.Context, k8sclientset kubernetes.Interface, namespace, deploymentName string, scaleCount int) error {
+func SetDeploymentScale(ctx context.Context, k8sclientset kubernetes.Interface, namespace, deploymentName string, scaleCount int32) error {
 	scale := &autoscalingv1.Scale{
 		ObjectMeta: v1.ObjectMeta{
 			Name:      deploymentName,
 			Namespace: namespace,
 		},
 		Spec: autoscalingv1.ScaleSpec{
-			Replicas: int32(scaleCount),
+			Replicas: scaleCount,
 		},
 	}
 	_, err := k8sclientset.AppsV1().Deployments(namespace).UpdateScale(ctx, deploymentName, scale, v1.UpdateOptions{})
 	if err != nil {
-		return fmt.Errorf("failed to update scale of deployment %s. %v\n", deploymentName, err)
+		return fmt.Errorf("failed to update scale of deployment %s. %v", deploymentName, err)
 	}
 	return nil
 }
@@ -114,8 +113,8 @@ func GetDeployment(ctx context.Context, k8sclientset kubernetes.Interface, clust
 func DeleteDeployment(ctx context.Context, k8sclientset kubernetes.Interface, clusterNamespace string, deployment string) {
 	logging.Info("removing deployment %s", deployment)
 	var gracePeriod int64
-	propagation := metav1.DeletePropagationForeground
-	options := &metav1.DeleteOptions{GracePeriodSeconds: &gracePeriod, PropagationPolicy: &propagation}
+	propagation := v1.DeletePropagationForeground
+	options := &v1.DeleteOptions{GracePeriodSeconds: &gracePeriod, PropagationPolicy: &propagation}
 
 	err := k8sclientset.AppsV1().Deployments(clusterNamespace).Delete(ctx, deployment, *options)
 	if err != nil {

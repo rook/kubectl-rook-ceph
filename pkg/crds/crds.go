@@ -26,7 +26,6 @@ import (
 	"github.com/rook/kubectl-rook-ceph/pkg/logging"
 	corev1 "k8s.io/api/core/v1"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
@@ -88,7 +87,9 @@ func DeleteCustomResources(ctx context.Context, clientsets k8sutil.ClientsetsInt
 		logging.Fatal(err)
 	}
 	k8sutil.DeleteDeployment(ctx, k8sClientSet, clusterNamespace, toolBoxDeployment)
-	ensureClusterIsEmpty(ctx, k8sClientSet, clusterNamespace)
+	if err := ensureClusterIsEmpty(ctx, k8sClientSet, clusterNamespace); err != nil {
+		logging.Fatal(err)
+	}
 	logging.Info("done")
 }
 
@@ -146,7 +147,7 @@ func deleteCustomResources(ctx context.Context, clientsets k8sutil.ClientsetsInt
 				}
 			}
 
-			itemResource, err = clientsets.GetResourcesDynamically(ctx, CephRookIoGroup, CephRookResourcesVersion, resource, item.GetName(), clusterNamespace)
+			_, err = clientsets.GetResourcesDynamically(ctx, CephRookIoGroup, CephRookResourcesVersion, resource, item.GetName(), clusterNamespace)
 			if err != nil {
 				if !k8sErrors.IsNotFound(err) {
 					return err
@@ -179,9 +180,9 @@ func updatingFinalizers(ctx context.Context, clientsets k8sutil.ClientsetsInterf
 	return nil
 }
 
-func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface, clusterNamespace string) {
+func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface, clusterNamespace string) error {
 	logging.Info("waiting to clean up resources")
-	ctx, cancel := context.WithTimeout(context.Background(), maxExecutionTime)
+	ctx, cancel := context.WithTimeout(ctx, maxExecutionTime)
 	defer cancel()
 
 	for {
@@ -193,7 +194,7 @@ func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface
 			}
 
 			if len(pods.Items) == 0 {
-				return
+				return nil
 			}
 
 			logging.Info("%d pods still alive, removing....", len(pods.Items))
@@ -213,8 +214,11 @@ func ensureClusterIsEmpty(ctx context.Context, k8sClientSet kubernetes.Interface
 			}
 
 		case <-ctx.Done():
-			logging.Info("Timeout reached, exiting cleanup loop")
-			return
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				logging.Info("Timeout reached, exiting cleanup loop")
+				return nil
+			}
+			return errors.Wrap(ctx.Err(), "interrupted while waiting for cluster pods to be removed")
 		}
 	}
 }
@@ -263,8 +267,8 @@ func pruneJobs(ctx context.Context, k8sClientSet kubernetes.Interface, clusterNa
 	for _, job := range jobs.Items {
 		logging.Info("job %s exists removing....", job.Name)
 		var gracePeriod int64
-		propagation := metav1.DeletePropagationForeground
-		options := &metav1.DeleteOptions{GracePeriodSeconds: &gracePeriod, PropagationPolicy: &propagation}
+		propagation := v1.DeletePropagationForeground
+		options := &v1.DeleteOptions{GracePeriodSeconds: &gracePeriod, PropagationPolicy: &propagation}
 		if err := k8sClientSet.BatchV1().Jobs(clusterNamespace).Delete(ctx, job.Name, *options); err != nil {
 			if !k8sErrors.IsNotFound(err) {
 				return errors.Wrapf(err, "failed to delete job %q", job.Name)

@@ -40,7 +40,6 @@ func (c *Clientsets) ListResourcesDynamically(
 
 	list, err := c.Dynamic.Resource(resourceId).Namespace(namespace).
 		List(ctx, metav1.ListOptions{})
-
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +55,6 @@ func (c *Clientsets) DeleteResourcesDynamically(
 	namespace string,
 	resourceName string,
 ) error {
-
 	resourceId := schema.GroupVersionResource{
 		Group:    group,
 		Version:  version,
@@ -64,7 +62,6 @@ func (c *Clientsets) DeleteResourcesDynamically(
 	}
 	err := c.Dynamic.Resource(resourceId).Namespace(namespace).
 		Delete(ctx, resourceName, metav1.DeleteOptions{})
-
 	if err != nil {
 		return err
 	}
@@ -81,7 +78,6 @@ func (c *Clientsets) PatchResourcesDynamically(
 	pt types.PatchType,
 	data []byte,
 ) error {
-
 	resourceId := schema.GroupVersionResource{
 		Group:    group,
 		Version:  version,
@@ -90,7 +86,6 @@ func (c *Clientsets) PatchResourcesDynamically(
 
 	_, err := c.Dynamic.Resource(resourceId).Namespace(namespace).
 		Patch(ctx, resourceName, pt, data, metav1.PatchOptions{})
-
 	if err != nil {
 		return err
 	}
@@ -113,7 +108,6 @@ func (c *Clientsets) GetResourcesDynamically(
 
 	item, err := c.Dynamic.Resource(resourceId).Namespace(namespace).
 		Get(ctx, name, metav1.GetOptions{})
-
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +131,6 @@ func (c *Clientsets) CreateResourcesDynamically(
 
 	item, err := c.Dynamic.Resource(resourceId).Namespace(namespace).
 		Create(ctx, name, metav1.CreateOptions{})
-
 	if err != nil {
 		return nil, err
 	}

@@ -64,12 +64,14 @@ func FlattenRBDPVC(ctx context.Context, clientSets *k8sutil.Clientsets, operator
 	}
 
 	if !allowInUse {
-		out, err := exec.RunCommandInOperatorPod(ctx, clientSets, "rbd", []string{"-p", poolName, "status", imageName, "--format=json"}, operatorNamespace, clusterNamespace, false)
+		out, err := exec.RunCommandInOperatorPod(ctx, clientSets, "rbd", []string{"-p", poolName, "status", imageName, "--format=json"}, operatorNamespace, clusterNamespace, true)
 		if err != nil {
 			logging.Fatal(fmt.Errorf("failed to stat %s/%s", poolName, imageName))
 		}
 		var status RBDStatusOutput
-		json.Unmarshal([]byte(out), &status)
+		if err := json.Unmarshal([]byte(out), &status); err != nil {
+			logging.Fatal(fmt.Errorf("failed to parse `rbd status` output for %s/%s: %v", poolName, imageName, err))
+		}
 		if len(status.Watchers) > 0 {
 			logging.Fatal(fmt.Errorf("flatten in-use pvc %s is not allowed. If you want to do, run with `--allow-in-use` option", pvcName))
 		}
@@ -88,13 +90,16 @@ func FlattenRBDPVC(ctx context.Context, clientSets *k8sutil.Clientsets, operator
 func deleteTempImage(ctx context.Context, clientSets *k8sutil.Clientsets, operatorNamespace, cephClusterNamespace, poolName, imageName string) {
 	tempImageName := imageName + "-temp"
 
-	out, err := exec.RunCommandInOperatorPod(ctx, clientSets, "rbd", []string{"-p", poolName, "info", "--format=json", tempImageName}, operatorNamespace, cephClusterNamespace, false)
+	out, err := exec.RunCommandInOperatorPod(ctx, clientSets, "rbd", []string{"-p", poolName, "info", "--format=json", tempImageName}, operatorNamespace, cephClusterNamespace, true)
 	if err != nil {
 		logging.Error(fmt.Errorf("failed to run `rbd info` for rbd image %s/%s", poolName, tempImageName))
 		return
 	}
 	var info RBDInfoOutput
-	json.Unmarshal([]byte(out), &info)
+	if err := json.Unmarshal([]byte(out), &info); err != nil {
+		logging.Error(fmt.Errorf("failed to parse `rbd info` output for rbd image %s/%s: %v", poolName, tempImageName, err))
+		return
+	}
 	id := info.ID
 	logging.Info("removing the temporary RBD image %s/%s if exist", poolName, tempImageName)
 	_, err = exec.RunCommandInOperatorPod(ctx, clientSets, "rbd", []string{"-p", poolName, "trash", "mv", tempImageName}, operatorNamespace, cephClusterNamespace, false)

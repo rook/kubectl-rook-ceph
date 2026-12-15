@@ -94,7 +94,9 @@ func restoreQuorum(ctx context.Context, clientsets *k8sutil.Clientsets, operator
 
 	var answer string
 	logging.Warning("Are you sure you want to restore the quorum to mon %s? If so, enter 'yes-really-restore'\n", goodMon)
-	fmt.Scanf("%s", &answer)
+	// Ignored: with ROOK_PLUGIN_SKIP_PROMPTS there may be no input to read,
+	// and a failed read is otherwise rejected below.
+	_, _ = fmt.Scanf("%s", &answer)
 	err = PromptToContinueOrCancel("yes-really-restore", answer)
 	if err != nil {
 		return fmt.Errorf("restoring the mon quorum for mon %s is cancelled. Got %s want 'yes-really-restore'", goodMon, answer)
@@ -158,7 +160,9 @@ func restoreQuorum(ctx context.Context, clientsets *k8sutil.Clientsets, operator
 	logging.Info("Only a single mon is currently running")
 	logging.Info("Enter 'continue' to start the operator and expand to full mon quorum again")
 
-	fmt.Scanln(&answer)
+	// Ignored: with ROOK_PLUGIN_SKIP_PROMPTS there may be no input to read,
+	// and a failed read is otherwise rejected below.
+	_, _ = fmt.Scanln(&answer)
 	err = PromptToContinueOrCancel("continue", answer)
 	if err != nil {
 		return fmt.Errorf("skipping operator start to expand full mon quorum. %s", answer)

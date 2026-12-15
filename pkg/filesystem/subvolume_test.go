@@ -105,7 +105,6 @@ func TestExitCodeFromError(t *testing.T) {
 }
 
 func TestGetOmapVal(t *testing.T) {
-
 	tests := []struct {
 		name     string
 		val      string
@@ -147,7 +146,6 @@ func TestGetOmapVal(t *testing.T) {
 }
 
 func TestGenerateResourceNameFromCSIHandle(t *testing.T) {
-
 	tests := []struct {
 		prefix        string
 		volumeHandle  string
@@ -202,7 +200,6 @@ func TestGenerateResourceNameFromCSIHandle(t *testing.T) {
 }
 
 func TestGetSnapOmapVal(t *testing.T) {
-
 	tests := []struct {
 		name   string
 		val    string

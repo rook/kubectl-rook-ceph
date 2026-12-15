@@ -30,7 +30,6 @@ import (
 )
 
 func StopMaintenance(ctx context.Context, k8sclientset kubernetes.Interface, clusterNamespace, deploymentName string) {
-
 	err := stopMaintenance(ctx, k8sclientset, clusterNamespace, deploymentName)
 	if err != nil {
 		logging.Fatal(err)
@@ -44,13 +43,13 @@ func stopMaintenance(ctx context.Context, k8sclientset kubernetes.Interface, clu
 
 	maintenanceDeployment, err := k8sutil.GetDeployment(ctx, k8sclientset, clusterNamespace, deploymentName)
 	if err != nil {
-		return fmt.Errorf("Missing mon or osd maintenance deployment name %s. %v\n", deploymentName, err)
+		return fmt.Errorf("missing mon or osd maintenance deployment name %s. %v", deploymentName, err)
 	}
 
 	logging.Info("removing maintenance mode from deployment %s\n", maintenanceDeployment.Name)
 	err = k8sclientset.AppsV1().Deployments(clusterNamespace).Delete(ctx, maintenanceDeployment.Name, v1.DeleteOptions{})
 	if err != nil && !kerrors.IsNotFound(err) {
-		return fmt.Errorf("Error deleting deployment %s: %v", maintenanceDeployment.Name, err)
+		return fmt.Errorf("error deleting deployment %s: %v", maintenanceDeployment.Name, err)
 	}
 
 	original_deployment_name := strings.ReplaceAll(deploymentName, "-maintenance", "")

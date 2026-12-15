@@ -39,7 +39,6 @@ import (
 type fsStruct struct {
 	Name         string
 	MetadataName string `json:"metadata_pool"`
-	data         []string
 }
 
 type subVolumeInfo struct {
@@ -48,10 +47,7 @@ type subVolumeInfo struct {
 	state string
 }
 
-type snapshotInfo struct {
-	volumeHandle   string
-	snapshotHandle string
-}
+type snapshotInfo struct{}
 
 type monitor struct {
 	ClusterID string
@@ -103,7 +99,7 @@ func (f *CephFilesystem) checkForExternalStorage() bool {
 	}
 	for i := range cephclusters.Items {
 		enable = cephclusters.Items[i].Spec.External.Enable
-		if enable == true {
+		if enable {
 			break
 		}
 	}
@@ -117,13 +113,13 @@ func (f *CephFilesystem) getExternalClusterDetails() (string, string, string) {
 
 	scList, err := f.Clientsets.Kube.CoreV1().Secrets(f.ClusterNamespace).List(f.Ctx, v1.ListOptions{})
 	if err != nil {
-		logging.Fatal(fmt.Errorf("Error fetching secrets in namespace %q: %v", f.ClusterNamespace, err))
+		logging.Fatal(fmt.Errorf("error fetching secrets in namespace %q: %v", f.ClusterNamespace, err))
 	}
 	for i := range scList.Items {
 		if strings.HasPrefix(scList.Items[i].ObjectMeta.Name, "rook-csi-cephfs-provisioner") {
 			data := scList.Items[i].Data
 			if data == nil {
-				logging.Fatal(fmt.Errorf("Secret data is empty for %s/%s", f.ClusterNamespace, scList.Items[i].ObjectMeta.Name))
+				logging.Fatal(fmt.Errorf("secret data is empty for %s/%s", f.ClusterNamespace, scList.Items[i].ObjectMeta.Name))
 			}
 			adminID = string(data["adminID"])
 			adminKey = string(data["adminKey"])
@@ -133,15 +129,17 @@ func (f *CephFilesystem) getExternalClusterDetails() (string, string, string) {
 
 	cm, err := f.Clientsets.Kube.CoreV1().ConfigMaps(f.ClusterNamespace).Get(f.Ctx, "rook-ceph-mon-endpoints", v1.GetOptions{})
 	if err != nil {
-		logging.Fatal(fmt.Errorf("Error fetching configmaps %s/rook-ceph-mon-endpoints: %v", f.ClusterNamespace, err))
+		logging.Fatal(fmt.Errorf("error fetching configmaps %s/rook-ceph-mon-endpoints: %v", f.ClusterNamespace, err))
 	}
 
 	if len(cm.Data) == 0 || cm.Data == nil {
-		logging.Fatal(fmt.Errorf("Configmap data is empty for %s/rook-ceph-mon-endpoints", f.ClusterNamespace))
+		logging.Fatal(fmt.Errorf("configmap data is empty for %s/rook-ceph-mon-endpoints", f.ClusterNamespace))
 	}
 	monpoint := cm.Data["csi-cluster-config-json"]
 	var monip []monitor
-	json.Unmarshal([]byte(monpoint), &monip)
+	if err := json.Unmarshal([]byte(monpoint), &monip); err != nil {
+		logging.Fatal(fmt.Errorf("failed to parse csi-cluster-config-json in %s/rook-ceph-mon-endpoints: %v", f.ClusterNamespace, err))
+	}
 	for _, mp := range monip {
 		if len(mp.Monitors) == 0 || mp.Monitors[0] == "" {
 			logging.Fatal(fmt.Errorf("mon ip for %s/rook-ceph-mon-endpoints with clusterID:%q is empty", f.ClusterNamespace, mp.ClusterID))
@@ -156,7 +154,7 @@ func (f *CephFilesystem) getExternalClusterDetails() (string, string, string) {
 func (f *CephFilesystem) getK8sRefSubvolume() map[string]subVolumeInfo {
 	pvList, err := f.Clientsets.ConsumerKube.CoreV1().PersistentVolumes().List(f.Ctx, v1.ListOptions{})
 	if err != nil {
-		logging.Fatal(fmt.Errorf("Error fetching PVs: %v\n", err))
+		logging.Fatal(fmt.Errorf("error fetching PVs: %v", err))
 	}
 	subvolumeNames := make(map[string]subVolumeInfo)
 	for _, pv := range pvList.Items {
@@ -337,7 +335,6 @@ func (f *CephFilesystem) listCephFSSubvolumes(
 					// check the state of the stale subvolume
 					// if it is snapshot-retained then skip listing it.
 					if state == snapshotRetained {
-						status = snapshotRetained
 						continue
 					}
 					// check if the stale subvolume has snapshots.
@@ -481,11 +478,7 @@ func (f *CephFilesystem) checkSnapshot(fs, sv, svg string, snapshotHandles map[s
 			f.deleteSnapshot(fs, sv, svg, s.Name)
 		}
 	}
-	if len(snap) == 0 {
-		return false
-	}
-	return true
-
+	return len(snap) != 0
 }
 
 // gets the list of subvolumegroup for the specified filesystem
@@ -516,7 +509,6 @@ func unMarshaljson(list string) []fsStruct {
 
 // deleteSnapshot deletes the subvolume snapshot
 func (f *CephFilesystem) deleteSnapshot(fs, subvol, svg, snap string) {
-
 	f.deleteOmapForSnapshot(snap, fs)
 	cmd := "ceph"
 	args := []string{"fs", "subvolume", "snapshot", "rm", fs, subvol, snap, svg}
@@ -692,7 +684,7 @@ func (f *CephFilesystem) getSnapOmapKey(snap, fs string) string {
 		return ""
 	}
 	if err != nil {
-		logging.Fatal(fmt.Errorf("Error getting snapshot content for snapshot %s: %s", snap, err))
+		logging.Fatal(fmt.Errorf("error getting snapshot content for snapshot %s: %s", snap, err))
 	}
 	// omap key is for format csi.snap.snapshotcontent-fca205e5-8788-4132-979c-e210c0133182
 	// hence, attaching pvname to required prefix.
@@ -762,7 +754,6 @@ func (f *CephFilesystem) getNfsExportPath(clusterName, subvolId string) string {
 // hence, replacing 'csi-vol-' to 'csi.volume.' to get the omapval
 // it also returns the subvolume id
 func getOmapVal(subVol string) (string, string) {
-
 	splitSubvol := strings.SplitAfterN(subVol, "-", 3)
 	if len(splitSubvol) < 3 {
 		return "", ""
@@ -778,7 +769,6 @@ func getOmapVal(subVol string) (string, string) {
 // which is similar to volume name csi-snap-427774b4-340b-11ed-8d66-0242ac110005
 // hence, replacing 'csi-snap-' to 'csi.snap.'
 func getSnapOmapVal(snap string) (string, string) {
-
 	splitSnap := strings.SplitAfterN(snap, "-", 3)
 	if len(splitSnap) < 3 {
 		return "", ""

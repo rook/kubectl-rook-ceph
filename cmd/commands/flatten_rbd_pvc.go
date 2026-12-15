@@ -22,8 +22,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var namespace string
-var allowInUse bool
+var (
+	namespace  string
+	allowInUse bool
+)
 
 // FlattenRBDPVCCmd represents the rook commands
 var FlattenRBDPVCCmd = &cobra.Command{

@@ -38,7 +38,6 @@ func PrintCustomResourceStatus(ctx context.Context, k8sclientset *k8sutil.Client
 	} else {
 		printStatus(ctx, k8sclientset, clusterNamespace, "cephclusters")
 	}
-
 }
 
 func printStatus(ctx context.Context, k8sclientset *k8sutil.Clientsets, clusterNamespace, resource string) {
