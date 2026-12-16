@@ -29,7 +29,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// captureOutput redirects os.Stderr to a pipe, runs fn, and returns what was printed.
+// captureOutput redirects os.Stdout and os.Stderr to one pipe, runs fn, and
+// returns everything that was printed to either of them.
 func captureOutput(t *testing.T, fn func()) string {
 	t.Helper()
 
@@ -37,12 +38,12 @@ func captureOutput(t *testing.T, fn func()) string {
 	color.NoColor = true
 	defer func() { color.NoColor = origNoColor }()
 
-	old := os.Stderr
+	oldStdout, oldStderr := os.Stdout, os.Stderr
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatalf("failed to create pipe: %v", err)
 	}
-	os.Stderr = w
+	os.Stdout, os.Stderr = w, w
 
 	var out []byte
 	var readErr error
@@ -61,7 +62,7 @@ func captureOutput(t *testing.T, fn func()) string {
 		_ = w.Close()
 		<-done
 		_ = r.Close()
-		os.Stderr = old
+		os.Stdout, os.Stderr = oldStdout, oldStderr
 	}
 	defer cleanup()
 
@@ -69,7 +70,7 @@ func captureOutput(t *testing.T, fn func()) string {
 	cleanup()
 
 	if readErr != nil {
-		t.Fatalf("failed to read captured stderr: %v", readErr)
+		t.Fatalf("failed to read captured output: %v", readErr)
 	}
 	return string(out)
 }
@@ -312,6 +313,41 @@ func TestPrintReportFullOutput(t *testing.T) {
 	assert.Greater(t, summaryIdx, computeIdx, "Summary should appear after all categories")
 }
 
+func TestPrintReportWritesToStdout(t *testing.T) {
+	results := []CheckResult{
+		{Name: "Ceph Cluster Health", Category: "Storage", Status: StatusOK, Message: "HEALTH_OK"},
+	}
+
+	var stdout string
+	stderr := captureStderr(t, func() {
+		stdout = captureStdout(t, func() {
+			printReport("rook-ceph", results, false, true)
+		})
+	})
+
+	assert.Contains(t, stdout, "CLUSTER HEALTH REPORT")
+	assert.Contains(t, stdout, "Ceph Cluster Health")
+	assert.Contains(t, stdout, "SUMMARY")
+	assert.Empty(t, stderr, "a healthy report must not write to stderr")
+}
+
+func TestPrintSummaryErrorGoesToStderr(t *testing.T) {
+	results := []CheckResult{
+		{Name: "TestCheck", Status: StatusError, Message: "failed to get ceph status"},
+	}
+
+	var stdout string
+	stderr := captureStderr(t, func() {
+		stdout = captureStdout(t, func() {
+			printSummary(results)
+		})
+	})
+
+	assert.Contains(t, stdout, "SUMMARY")
+	assert.Contains(t, stderr, "check TestCheck failed")
+	assert.NotContains(t, stdout, "check TestCheck failed")
+}
+
 func TestPrintReportSkipsHeaderWhenFalse(t *testing.T) {
 	results := []CheckResult{
 		{Name: "Ceph Cluster Health", Category: "Storage", Status: StatusOK, Message: "HEALTH_OK"},
@@ -367,6 +403,32 @@ func TestPrintCheckResultVerboseTrueShowsItems(t *testing.T) {
 
 	assert.Contains(t, output, "Items:")
 	assert.Contains(t, output, "mon-a -> node1 (Running)")
+}
+
+func captureStderr(t *testing.T, fn func()) string {
+	t.Helper()
+
+	old := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	os.Stderr = w
+
+	var out []byte
+	done := make(chan struct{})
+	go func() {
+		out, _ = io.ReadAll(r)
+		close(done)
+	}()
+
+	fn()
+	_ = w.Close()
+	<-done
+	_ = r.Close()
+	os.Stderr = old
+
+	return string(out)
 }
 
 func captureStdout(t *testing.T, fn func()) string {
@@ -546,14 +608,15 @@ func TestFormatReportTextFallback(t *testing.T) {
 		{Name: "Test", Category: "Storage", Status: StatusOK, Message: "ok"},
 	}
 
-	stderr := captureOutput(t, func() {
-		stdout := captureStdout(t, func() {
+	var stdout string
+	stderr := captureStderr(t, func() {
+		stdout = captureStdout(t, func() {
 			formatReport("ns", results, "text", false, true)
 		})
-		assert.Empty(t, stdout)
 	})
 
-	assert.Contains(t, stderr, "CLUSTER HEALTH REPORT")
+	assert.Contains(t, stdout, "CLUSTER HEALTH REPORT")
+	assert.Empty(t, stderr)
 }
 
 func TestPrintCheckResultItemWithDetails(t *testing.T) {

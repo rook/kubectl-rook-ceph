@@ -60,7 +60,7 @@ func printStatus(ctx context.Context, k8sclientset *k8sutil.Clientsets, clusterN
 		if err != nil {
 			logging.Fatal(err)
 		}
-		logging.Info("%s %s", resource, crResource.GetName())
+		logging.Plain("%s %s", resource, crResource.GetName())
 		fmt.Println(string(statusYamlData))
 	}
 }

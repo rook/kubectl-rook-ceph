@@ -78,7 +78,7 @@ type PgStateEntry struct {
 func Health(ctx context.Context, clientsets *k8sutil.Clientsets, operatorNamespace, clusterNamespace string, verbose bool, nodeSelector, outputFormat string, customChecks []HealthChecker, printHeader bool) {
 	var results []CheckResult
 
-	logging.Plain("Checking Ceph status...")
+	logging.Info("Checking Ceph status...")
 	cephStatus, cephStatusErr := unMarshalCephStatus(ctx, clientsets, operatorNamespace, clusterNamespace)
 
 	checks := []struct {
@@ -121,12 +121,12 @@ func Health(ctx context.Context, clientsets *k8sutil.Clientsets, operatorNamespa
 	}
 
 	for _, c := range checks {
-		logging.Plain("Checking %s...", c.name)
+		logging.Info("Checking %s...", c.name)
 		results = append(results, c.run())
 	}
 
 	for _, checker := range customChecks {
-		logging.Plain("Checking %s...", checker.Name())
+		logging.Info("Checking %s...", checker.Name())
 		results = append(results, checker.Check())
 	}
 
