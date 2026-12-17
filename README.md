@@ -61,6 +61,7 @@ These are args currently supported:
 - `radosgw-admin <args>` : Run an RGW CLI command. Supports any arguments the `radosgw-admin` command supports. See the [radosgw-admin docs](https://docs.ceph.com/en/latest/man/8/radosgw-admin/) for more.
 
 - `rbd <args>` : Call a 'rbd' CLI command with arbitrary args
+- `rbd fast-diff status` / `rbd fast-diff enable` : List and fix rbd images missing the fast-diff features
 
 - `exec [component]` : Open an interactive Bash shell in the operator, toolbox, or a Ceph daemon pod. The component defaults to `toolbox`; it can also be `operator`, `mon-<id>`, `mgr-<id>`, `osd-<id>`, `mds-<id>`, or `rgw-<id>`.
 
@@ -116,7 +117,7 @@ Visit docs below for complete details about each command and their flags uses.
 
 1. [Running ceph commands](docs/ceph.md)
 1. [Running ceph daemon commands](docs/ceph.md#Daemon)
-1. [Running rbd commands](docs/rbd.md)
+1. [Running rbd commands and enabling fast-diff](docs/rbd.md)
 1. [Get mon endpoints](docs/mons.md#print-mon-endpoints)
 1. [Get cluster health status](docs/health.md)
 1. [Update configmap rook-ceph-operator-config](docs/operator.md#set)

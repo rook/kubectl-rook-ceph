@@ -17,6 +17,8 @@ limitations under the License.
 package command
 
 import (
+	"fmt"
+
 	rbd "github.com/rook/kubectl-rook-ceph/pkg/rbd"
 
 	"github.com/rook/kubectl-rook-ceph/pkg/exec"
@@ -50,6 +52,58 @@ var listCmdRbd = &cobra.Command{
 	},
 }
 
+var fastDiffCmd = &cobra.Command{
+	Use:   "fast-diff",
+	Short: "Check and enable the exclusive-lock, object-map and fast-diff features of rbd images",
+}
+
+var fastDiffStatusCmd = &cobra.Command{
+	Use:   "status",
+	Short: "List rbd images that miss a fast-diff feature or have an invalid object map",
+	Args:  cobra.NoArgs,
+	Run: func(cmd *cobra.Command, args []string) {
+		pool, _ := cmd.Flags().GetString("pool")
+		radosNamespace, _ := cmd.Flags().GetString("rados-namespace")
+		if err := rbd.FastDiffStatus(cmd.Context(), clientSets, operatorNamespace, cephClusterNamespace, pool, radosNamespace); err != nil {
+			logging.Fatal(err)
+		}
+	},
+}
+
+var fastDiffEnableCmd = &cobra.Command{
+	Use:   "enable (--all | <image>...)",
+	Short: "Enable the missing fast-diff features and rebuild invalid object maps",
+	Long: `Enable the missing exclusive-lock, object-map and fast-diff features and rebuild
+invalid object maps. Images that are mirrored secondaries or mapped (have
+watchers) are skipped. Images are given as pool/[rados-namespace/]image, or as
+a bare image name together with --pool.`,
+	Args: func(cmd *cobra.Command, args []string) error {
+		all, _ := cmd.Flags().GetBool("all")
+		switch {
+		case all && len(args) > 0:
+			return fmt.Errorf("--all cannot be combined with image names")
+		case !all && len(args) == 0:
+			return fmt.Errorf("specify --all or at least one image")
+		}
+		return nil
+	},
+	Run: func(cmd *cobra.Command, args []string) {
+		opts := rbd.FastDiffEnableOptions{Images: args}
+		opts.All, _ = cmd.Flags().GetBool("all")
+		opts.DryRun, _ = cmd.Flags().GetBool("dry-run")
+		opts.Pool, _ = cmd.Flags().GetString("pool")
+		opts.RadosNamespace, _ = cmd.Flags().GetString("rados-namespace")
+		if err := rbd.FastDiffEnable(cmd.Context(), clientSets, operatorNamespace, cephClusterNamespace, opts); err != nil {
+			logging.Fatal(err)
+		}
+	},
+}
+
 func init() {
-	RbdCmd.AddCommand(listCmdRbd)
+	fastDiffCmd.PersistentFlags().String("pool", "", "Limit to this block pool (default: all block pools)")
+	fastDiffCmd.PersistentFlags().String("rados-namespace", "", "Limit to this rados namespace")
+	fastDiffEnableCmd.Flags().Bool("all", false, "Enable on all images that need it")
+	fastDiffEnableCmd.Flags().Bool("dry-run", false, "Only print what would be done")
+	fastDiffCmd.AddCommand(fastDiffStatusCmd, fastDiffEnableCmd)
+	RbdCmd.AddCommand(listCmdRbd, fastDiffCmd)
 }
