@@ -23,11 +23,14 @@ import (
 	"github.com/fatih/color"
 )
 
+// Plain prints the output of a command to stdout, so it can be piped or
+// redirected on its own. Info, Warning, Error and Fatal are for progress and
+// diagnostics, and go to stderr.
 func Plain(output string, args ...interface{}) {
 	if output != "" {
-		fmt.Fprintf(os.Stderr, output, args...)
+		fmt.Fprintf(os.Stdout, output, args...)
 	}
-	fmt.Fprintf(os.Stderr, "\n")
+	fmt.Fprintf(os.Stdout, "\n")
 }
 
 func Info(output string, args ...interface{}) {
