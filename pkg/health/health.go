@@ -79,7 +79,7 @@ func Health(ctx context.Context, clientsets *k8sutil.Clientsets, operatorNamespa
 	var results []CheckResult
 
 	logging.Info("Checking Ceph status...")
-	cephStatus, cephStatusErr := unMarshalCephStatus(ctx, clientsets, operatorNamespace, clusterNamespace)
+	cephStatus, cephStatusErr := loadCephStatus(ctx, clientsets, operatorNamespace, clusterNamespace)
 
 	checks := []struct {
 		name string
@@ -446,6 +446,13 @@ var healthyPGStates = map[string]bool{
 
 func isHealthyPGState(state string) bool {
 	return healthyPGStates[state]
+}
+
+func loadCephStatus(ctx context.Context, clientsets *k8sutil.Clientsets, operatorNamespace, clusterNamespace string) (cephStatus, error) {
+	if _, err := k8sutil.GetRunningPod(ctx, clientsets.Kube, operatorNamespace, "app=rook-ceph-operator"); err != nil {
+		return cephStatus{}, fmt.Errorf("failed to get ceph status: %v", err)
+	}
+	return unMarshalCephStatus(ctx, clientsets, operatorNamespace, clusterNamespace)
 }
 
 func unMarshalCephStatus(ctx context.Context, clientsets *k8sutil.Clientsets, operatorNamespace, clusterNamespace string) (cephStatus, error) {
