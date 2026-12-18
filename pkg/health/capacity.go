@@ -67,6 +67,12 @@ func checkClusterCapacity(ctx context.Context, clientsets *k8sutil.Clientsets, o
 		Category: CategoryStorage,
 	}
 
+	if _, err := k8sutil.GetRunningPod(ctx, clientsets.Kube, operatorNamespace, "app=rook-ceph-operator"); err != nil {
+		result.Status = StatusError
+		result.Message = fmt.Sprintf("Failed to get ceph df: %v", err)
+		return result
+	}
+
 	dfOut, err := exec.RunCommandInOperatorPod(ctx, clientsets, "ceph", []string{"df", "--format", "json"}, operatorNamespace, clusterNamespace, true)
 	if err != nil {
 		result.Status = StatusError
