@@ -24,7 +24,7 @@ import (
 	"github.com/rook/kubectl-rook-ceph/pkg/filesystem"
 	"github.com/rook/kubectl-rook-ceph/pkg/logging"
 	"github.com/spf13/cobra"
-	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 )
 
 var ExecCmd = &cobra.Command{
@@ -68,7 +68,7 @@ func execTarget(args []string) (string, string, error) {
 	}
 
 	daemonType, daemonID, found := strings.Cut(component, "-")
-	if !found || daemonID == "" || len(validation.IsValidLabelValue(daemonID)) != 0 {
+	if !found || daemonID == "" || len(content.IsLabelValue(daemonID)) != 0 {
 		return "", "", invalidExecComponent(component)
 	}
 
