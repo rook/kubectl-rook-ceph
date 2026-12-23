@@ -63,6 +63,24 @@ func WaitForPodToRun(ctx context.Context, k8sclientset kubernetes.Interface, nam
 	return corev1.Pod{}, fmt.Errorf("no pod with labels matching %s", labelSelector)
 }
 
+// GetRunningPod returns a Running pod matching labelSelector without waiting or retrying.
+// Health uses this so a missing rook-ceph-operator does not delay the report.
+// Checks that do not need Ceph (OSD and MGR distribution, pod status, node
+// resource pressure, and network MTU) can still run and be printed.
+func GetRunningPod(ctx context.Context, k8sclientset kubernetes.Interface, namespace, labelSelector string) (corev1.Pod, error) {
+	opts := v1.ListOptions{LabelSelector: labelSelector, FieldSelector: "status.phase=Running"}
+	pod, err := k8sclientset.CoreV1().Pods(namespace).List(ctx, opts)
+	if err != nil {
+		return corev1.Pod{}, fmt.Errorf("failed to list pods with labels matching %s", labelSelector)
+	}
+	if len(pod.Items) != 0 {
+		if pod.Items[0].Status.Phase == corev1.PodRunning && pod.Items[0].DeletionTimestamp.IsZero() {
+			return pod.Items[0], nil
+		}
+	}
+	return corev1.Pod{}, fmt.Errorf("no pod with labels matching %s", labelSelector)
+}
+
 func UpdateConfigMap(ctx context.Context, k8sclientset kubernetes.Interface, namespace, configMapName, key, value string) {
 	cm, err := k8sclientset.CoreV1().ConfigMaps(namespace).Get(ctx, configMapName, v1.GetOptions{})
 	if err != nil {
